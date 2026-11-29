@@ -698,7 +698,259 @@ select {
   margin-top: 8px;
 }
 
-/* ===== 17. Адаптивность: экраны до 680px ===== */
+
+/* ===== 18. Авторизация и подтверждение ===== */
+
+.auth-page {
+  max-width: 650px;
+  margin: 36px auto 60px;
+}
+
+.auth-page h1 {
+  font-size: 34px;
+  font-weight: 800;
+  margin: 0 0 12px;
+}
+
+.auth-description {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.auth-telegram-button {
+  display: inline-block;
+  margin: 18px 0;
+  text-decoration: none;
+}
+
+.auth-success {
+  padding: 16px;
+  color: var(--cyan);
+  background: #304443;
+  border-radius: 8px;
+}
+
+@media (max-width: 680px) {
+  .auth-page {
+    margin: 24px auto 40px;
+  }
+
+  .auth-page h1 {
+    font-size: 28px;
+  }
+}
+
+
+/* ===== 19. Личный кабинет ===== */
+
+.account-page {
+  padding: 30px 0 50px;
+}
+
+.account-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.account-heading h1 {
+  margin: 0 0 8px;
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.account-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.account-add-link {
+  display: inline-block;
+  padding: 12px 18px;
+  background: linear-gradient(100deg, var(--blue), var(--cyan));
+  color: #1c3035;
+  text-decoration: none;
+  font-weight: 700;
+  border-radius: 8px;
+}
+
+.account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.account-card {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) auto;
+  gap: 18px;
+  padding: 16px;
+  background: #363636;
+  border: 1px solid #484848;
+  border-radius: 10px;
+}
+
+.account-cover {
+  width: 90px;
+  height: 124px;
+  display: grid;
+  place-items: center;
+  background: #777;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.account-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.account-card-content h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.account-card-content p {
+  margin: 4px 0;
+  color: #d2d2d2;
+}
+
+.account-location {
+  font-size: 13px;
+}
+
+.account-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.account-actions a,
+.account-actions button {
+  padding: 9px 12px;
+  min-width: 130px;
+  background: #454545;
+  border: 1px solid #555;
+  border-radius: 7px;
+  color: var(--cyan);
+  text-decoration: none;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-actions .account-delete {
+  color: #ff9292;
+}
+
+.account-actions a:hover,
+.account-actions button:hover:not(:disabled) {
+  background: #505050;
+}
+
+.account-actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.account-empty {
+  padding: 40px 20px;
+  background: #353535;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.account-empty p {
+  color: var(--muted);
+}
+
+.account-empty a {
+  color: var(--cyan);
+}
+
+@media (max-width: 680px) {
+  .account-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .account-card {
+    grid-template-columns: 75px minmax(0, 1fr);
+  }
+
+  .account-cover {
+    width: 75px;
+    height: 105px;
+  }
+
+  .account-actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .account-actions a,
+  .account-actions button {
+    flex: 1;
+    min-width: 110px;
+  }
+
+  .logout-button {
+    font-family: inherit;
+    font-size: inherit;
+    border: none;
+    cursor: pointer;
+    color: #ff9292;
+  }
+
+  .logout-button:hover {
+    background: #493535;
+  }
+}
+
+
+/* ===== 20. Вход в аккаунт ===== */
+
+.auth-form {
+  max-width: 650px;
+  margin-top: 28px;
+}
+
+.auth-login-link {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.auth-login-link a {
+  color: var(--cyan);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-login-link a:hover {
+  text-decoration: underline;
+}
+
+.auth-demo-note {
+  margin-top: 22px;
+  padding: 14px 16px;
+  background: #353535;
+  border: 1px solid #555;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+
+/* ===== 21. Адаптивность: экраны до 680px ===== */
 
 @media (max-width: 680px) {
   #root {
