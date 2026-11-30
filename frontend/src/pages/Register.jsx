@@ -1,8 +1,8 @@
-
+import { isMockMode, mockRegister } from "../auth";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+import { API_URL } from "../api";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -45,6 +45,15 @@ export default function Register() {
     setLoading(true);
 
     try {
+      if (isMockMode()) {
+        if (!form.contact_value.trim()) {
+          throw new Error("Укажите контакт.");
+        }
+
+        await mockRegister(form.login, form.password);
+        navigate("/account", { replace: true });
+        return;
+      }
       const response = await fetch(`${API_URL}/users/api/register/`, {
         method: "POST",
         credentials: "include",
@@ -74,7 +83,7 @@ export default function Register() {
           contactType: form.contact_type,
           verificationId: data.verification_id,
           botUrl: data.bot_url,
-          userId: data.user,
+          userId: data.user?.id ?? data.user ?? data.user_id,
         },
       });
     } catch (err) {

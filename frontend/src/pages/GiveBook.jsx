@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { createDjangoListing, createMockListing } from "../api";
+import { isMockMode } from "../auth";
 
 function GiveBook() {
   const [formData, setFormData] = useState({
@@ -7,15 +10,19 @@ function GiveBook() {
     genre: "",
     summary: "",
     location: "",
+    contactType: "telegram",
     contactValue: "",
     consent: false,
   });
 
   const [errors, setErrors] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  const [publishedId, setPublishedId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
+  const mockMode = isMockMode();
+  const isPhoneContact = formData.contactType === "phone_number";
 
   function handlePhotoChange(event) {
     const file = event.target.files?.[0];
@@ -71,7 +78,12 @@ function GiveBook() {
     setFormData((prev) => ({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
+      ...(name === "contactType" ? { contactValue: "" } : {}),
     }));
+
+    if (name === "contactType" || name === "contactValue") {
+      setErrors((prev) => ({ ...prev, contactValue: "" }));
+    }
   }
 
   function validateForm() {
@@ -98,8 +110,8 @@ function GiveBook() {
     }
 
     if (!formData.contactValue.trim()) {
-      newErrors.contactValue = "Укажите Telegram";
-    } else {
+      newErrors.contactValue = isPhoneContact ? "Укажите номер телефона" : "Укажите Telegram";
+    } else if (!isPhoneContact) {
       const telegramRegex = /^@?[A-Za-z0-9_]{5,32}$/;
 
       if (!telegramRegex.test(formData.contactValue.trim())) {
@@ -117,8 +129,10 @@ function GiveBook() {
     return Object.keys(newErrors).length === 0;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+
+    if (isSubmitting) return;
 
     const isValid = validateForm();
 
@@ -126,26 +140,45 @@ function GiveBook() {
       return;
     }
 
+    if (isMockMode()) {
+      try {
+        setPublishedId(createMockListing(formData, photoPreview));
+      } catch (err) {
+        setErrors((prev) => ({
+          ...prev,
+          submit: err.message === "AUTH_REQUIRED"
+            ? "Войдите в аккаунт, чтобы разместить книгу."
+            : "Не удалось сохранить объявление в этой вкладке.",
+        }));
+      }
+
+      return;
+    }
+
     setIsSubmitting(true);
 
-    setTimeout(() => {
+    try {
+      const id = await createDjangoListing(formData, coverUrl);
+      setPublishedId(id);
+    } catch (err) {
+      setErrors((prev) => ({ ...prev, submit: err.message }));
+    } finally {
       setIsSubmitting(false);
-      setSubmitted(true);
-    }, 500);
+    }
   }
 
-  if (submitted) {
+  if (publishedId !== null) {
     return (
       <main>
-        <h1>Заявка опубликована!</h1>
-
-        <p>Сохраните секретную ссылку. Без неё заявку нельзя будет изменить.</p>
-
-        <p>
-          <strong>Секретная ссылка:</strong>
-        </p>
-
-        <code>http://localhost:5173/edit/test-secret-token</code>
+        <h1>Книга опубликована!</h1>
+        <div className="hero-actions">
+          <Link className="button button-primary" to={`/books/${encodeURIComponent(publishedId)}`}>
+            Открыть объявление
+          </Link>
+          <Link className="button button-secondary" to="/account">
+            Мои объявления
+          </Link>
+        </div>
       </main>
     );
   }
@@ -155,6 +188,7 @@ function GiveBook() {
       <h1>Отдать книгу</h1>
 
       <form className="listing-form" onSubmit={handleSubmit}>
+        {mockMode ? (
         <div className="photo-field">
           <label htmlFor="photo">Обложка книги</label>
 
@@ -199,6 +233,18 @@ function GiveBook() {
             <p className="form-error">{errors.photo}</p>
           )}
         </div>
+        ) : (
+          <div>
+            <label htmlFor="coverUrl">Ссылка на обложку (необязательно)</label>
+            <input
+              id="coverUrl"
+              type="url"
+              value={coverUrl}
+              onChange={(event) => setCoverUrl(event.target.value)}
+              placeholder="https://example.com/cover.jpg"
+            />
+          </div>
+        )}
 
         <div>
           <label htmlFor="title">Название книги</label>
@@ -242,7 +288,9 @@ function GiveBook() {
             <option value="">Выберите жанр</option>
             <option value="Классика">Классика</option>
             <option value="Фэнтези">Фэнтези</option>
-            <option value="Антиутопия">Антиутопия</option>
+            {mockMode
+              ? <option value="Антиутопия">Антиутопия</option>
+              : <option value="Фантастика">Фантастика</option>}
             <option value="Научная литература">Научная литература</option>
           </select>
 
@@ -284,15 +332,28 @@ function GiveBook() {
         </div>
 
         <div>
-          <label htmlFor="contactValue">Telegram-тэг</label>
+          <label htmlFor="contactType">Способ связи</label>
+          <select
+            id="contactType"
+            name="contactType"
+            value={formData.contactType}
+            onChange={handleChange}
+          >
+            <option value="telegram">Telegram</option>
+            <option value="phone_number">Номер телефона</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="contactValue">{isPhoneContact ? "Номер телефона" : "Telegram-тэг"}</label>
 
           <input
             id="contactValue"
             name="contactValue"
-            type="text"
+            type={isPhoneContact ? "tel" : "text"}
             value={formData.contactValue}
             onChange={handleChange}
-            placeholder="@username"
+            placeholder={isPhoneContact ? "+79991234567" : "@username"}
           />
 
           {errors.contactValue && <p>{errors.contactValue}</p>}
@@ -312,6 +373,10 @@ function GiveBook() {
 
           {errors.consent && <p>{errors.consent}</p>}
         </div>
+
+        {errors.submit && (
+          <p className="form-error" role="alert">{errors.submit}</p>
+        )}
 
         <button
           className="form-button"

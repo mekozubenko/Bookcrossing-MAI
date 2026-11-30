@@ -1,23 +1,19 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { getMyListings, deleteMyListing } from "../api";
-import { isMockMode } from "../auth";
-
-function getCsrfToken() {
-  const cookie = document.cookie
-    .split("; ")
-    .find((item) => item.startsWith("csrftoken="));
-
-  return cookie
-    ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-    : "";
-}
+import { Link, useNavigate } from "react-router-dom";
+import { getMyListings, deleteMyListing, logoutWithDjango } from "../api";
+import { getMockUser, isMockMode, mockLogout } from "../auth";
 
 export default function Account() {
+  const navigate = useNavigate();
+  
+  const user = getMockUser();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [logoutError, setLogoutError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
@@ -56,36 +52,42 @@ export default function Account() {
     if (!confirmed) return;
 
     setDeletingId(listing.id);
-    setError("");
+    setDeleteError("");
 
     try {
-      const csrfToken = getCsrfToken();
-
-      if (!isMockMode() && !csrfToken) {
-        throw new Error(
-          "CSRF-токен не найден. Необходимо настроить авторизацию."
-        );
-      }
-
-      await deleteMyListing(listing.id, csrfToken);
+      await deleteMyListing(listing.id);
 
       setListings((prev) =>
         prev.filter((item) => item.id !== listing.id)
       );
     } catch (err) {
-      setError(err.message);
+      setDeleteError(err.message);
     } finally {
       setDeletingId(null);
     }
   }
 
-  if (loading) {
-    return (
-      <main className="account-page">
-        <h1>Личный кабинет</h1>
-        <p>Загружаем ваши объявления...</p>
-      </main>
-    );
+  async function handleLogout() {
+    if (loggingOut) return;
+
+    if (isMockMode()) {
+      mockLogout();
+      navigate("/", { replace: true });
+      return;
+    }
+
+    setLogoutError("");
+    setLoggingOut(true);
+
+    try {
+      await logoutWithDjango();
+      window.dispatchEvent(new Event("auth-change"));
+      navigate("/login", { replace: true });
+    } catch (err) {
+      setLogoutError(err.message);
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   if (error === "AUTH_REQUIRED") {
@@ -102,9 +104,27 @@ export default function Account() {
 
   return (
     <main className="account-page">
+      <div className="account-title">
+        <h1>Личный кабинет</h1>
+        <button
+          className="button button-danger"
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+        >
+          {loggingOut ? "Выходим…" : "Выйти"}
+        </button>
+      </div>
+
+      {logoutError && <p className="form-error" role="alert">{logoutError}</p>}
+      {user && (
+        <p>
+          Логин: <strong>{user.login}</strong>
+        </p>
+      )}
       <div className="account-heading">
         <div>
-          <h1>Мои объявления</h1>
+          <h2>Мои объявления</h2>
           <p>
             Здесь можно просматривать, изменять
             и удалять размещённые книги.
@@ -122,7 +142,15 @@ export default function Account() {
         </p>
       )}
 
-      {!error && (listings.length === 0 ? (
+      {deleteError && (
+        <p className="form-error" role="alert">
+          Не удалось удалить объявление. {deleteError}
+        </p>
+      )}
+
+      {loading && <p>Загружаем ваши объявления...</p>}
+
+      {!loading && !error && (listings.length === 0 ? (
         <div className="account-empty">
           <h2>Пока нет объявлений</h2>
           <p>
@@ -136,6 +164,7 @@ export default function Account() {
             <article className="account-card" key={listing.id}>
               <div className="account-cover">
                 <img
+                  className={listing.photo_url ? undefined : "book-placeholder-icon"}
                   src={
                     listing.photo_url ||
                     "/icons/book.svg"
@@ -161,7 +190,7 @@ export default function Account() {
                   Просмотр
                 </Link>
 
-                <Link to={`/edit/${listing.id}`}>
+                <Link to={`/account/listings/${listing.id}/edit`}>
                   Редактировать
                 </Link>
 

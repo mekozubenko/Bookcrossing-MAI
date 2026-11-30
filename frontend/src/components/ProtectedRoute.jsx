@@ -1,11 +1,25 @@
-import { Navigate } from "react-router-dom";
-import { isMockMode, useMockAuth } from "../auth";
+import { Navigate, useLocation } from "react-router-dom";
+import { useSession } from "../auth";
 
 export default function ProtectedRoute({ children }) {
-  const isAuthenticated = useMockAuth();
+  const { status, error } = useSession();
+  const { pathname } = useLocation();
 
-  if (isMockMode() && !isAuthenticated) {
-    return <Navigate to="/login" replace />;
+  if (status === "loading") {
+    return <main><p role="status">Проверяем вход…</p></main>;
+  }
+
+  if (status === "error") {
+    return (
+      <main>
+        <p className="form-error" role="alert">{error}</p>
+        <button type="button" onClick={() => window.location.reload()}>Повторить</button>
+      </main>
+    );
+  }
+
+  if (status === "guest") {
+    return <Navigate to="/login" state={{ returnTo: pathname }} replace />;
   }
 
   return children;

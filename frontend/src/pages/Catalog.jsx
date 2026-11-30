@@ -1,6 +1,8 @@
 import { useState } from "react";
 
 import BookCard from "../components/BookCard";
+import { getCatalogListings as loadCatalog } from "../api";
+import { usePublicData } from "../usePublicData";
 import listings from "../mocks/listings";
 
 function Catalog() {
@@ -8,6 +10,12 @@ function Catalog() {
   const [genre, setGenre] = useState("");
   const [location, setLocation] = useState("");
 
+  const { data, error, loading } = usePublicData(loadCatalog);
+  const listings = data ?? [];
+  const genres = [...new Set(listings.map((book) => book.genre).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "ru"));
+  const locations = [...new Set(listings.map((book) => book.location).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "ru", { numeric: true }));
   const filteredBooks = listings.filter((book) => {
     const query = search.trim().toLowerCase();
 
@@ -44,12 +52,9 @@ function Catalog() {
             onChange={(event) => setGenre(event.target.value)}
           >
             <option value="">Все жанры</option>
-            <option value="Классика">Классика</option>
-            <option value="Фэнтези">Фэнтези</option>
-            <option value="Антиутопия">Антиутопия</option>
-            <option value="Научная литература">
-              Научная литература
-            </option>
+            {genres.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
           </select>
 
           <select
@@ -57,10 +62,9 @@ function Catalog() {
             onChange={(event) => setLocation(event.target.value)}
           >
             <option value="">Все места</option>
-            <option value="Корпус 1, вход">Корпус 1, вход</option>
-            <option value="Корпус 3, холл">Корпус 3, холл</option>
-            <option value="Корпус 8, холл">Корпус 8, холл</option>
-            <option value="Корпус 24, вход">Корпус 24, вход</option>
+            {locations.map((place) => (
+              <option key={place} value={place}>{place}</option>
+            ))}
           </select>
 
           <button
@@ -77,15 +81,19 @@ function Catalog() {
         </div>
       </div>
 
-      {filteredBooks.length === 0 ? (
-        <p>По вашему запросу ничего не найдено.</p>
+      {loading && <p role="status">Загружаем каталог…</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {!loading && !error && (filteredBooks.length === 0 ? (
+        <p>{listings.length === 0
+          ? "Пока нет объявлений."
+          : "По вашему запросу ничего не найдено."}</p>
       ) : (
         <div className="book-list">
           {filteredBooks.map((book) => (
             <BookCard key={book.id} book={book} />
           ))}
         </div>
-      )}
+      ))}
     </main>
   );
 }

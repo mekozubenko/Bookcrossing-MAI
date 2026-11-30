@@ -743,6 +743,63 @@ select {
 
 /* ===== 19. Личный кабинет ===== */
 
+.account-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.account-title h1 {
+  margin: 0;
+}
+
+.account-title .button-danger {
+  margin-inline-start: auto;
+  background: linear-gradient(135deg, #b23745, #8d2a37);
+  border: 1px solid #c54957;
+  color: #fff;
+}
+
+.account-title .button-danger:hover:not(:disabled) {
+  background: linear-gradient(135deg, #a7303e, #7d2530);
+}
+
+.edit-book-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.account-title .button-danger,
+.edit-book-actions .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 0;
+  height: 48px;
+  padding-block: 0;
+  font-size: 20px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.account-title button,
+.edit-book-actions button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.account-title button:disabled,
+.edit-book-actions button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .account-page {
   padding: 30px 0 50px;
 }
@@ -801,6 +858,41 @@ select {
   background: #777;
   border-radius: 6px;
   overflow: hidden;
+}
+
+.book-card .book-cover,
+.account-card .account-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  box-sizing: border-box;
+  width: 90px;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 90 / 124;
+  overflow: hidden;
+}
+
+.book-card .book-cover img:not(.book-placeholder-icon),
+.account-card .account-cover img:not(.book-placeholder-icon) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.book-card .book-cover .book-placeholder-icon,
+.account-card .account-cover .book-placeholder-icon {
+  width: 48px;
+  height: 48px;
+  max-width: 70%;
+  max-height: 70%;
+  object-fit: contain;
 }
 
 .account-cover img {

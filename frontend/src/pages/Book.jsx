@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import listings from "../mocks/listings";
+import BookCard from "../components/BookCard";
+import { genreLabels, getCatalogListings, getPublicListing } from "../api";
+import { usePublicData } from "../usePublicData";
 
 function Book() {
   const { id } = useParams();
@@ -8,7 +10,20 @@ function Book() {
   const [showContact, setShowContact] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const book = listings.find((item) => item.id === Number(id));
+  const { data: book, error, loading } = usePublicData(getPublicListing, id);
+
+  if (loading) {
+    return <main><p role="status">Загружаем книгу…</p></main>;
+  }
+
+  if (error) {
+    return (
+      <main>
+        <p className="form-error" role="alert">{error}</p>
+        <Link to="/catalog">Вернуться в каталог</Link>
+      </main>
+    );
+  }
 
   if (!book) {
     return (
@@ -72,7 +87,8 @@ function Book() {
             {showContact && (
               <div>
                 <p>
-                  <strong>Контакт:</strong> {book.contact_value}
+                  <strong>{book.contact_type === "phone_number" ? "Телефон:" : "Telegram:"}</strong>
+                  {" "}{book.contact_value}
                 </p>
 
                 <button
@@ -87,7 +103,29 @@ function Book() {
           </div>
         </div>
       </div>
+
+      {book.genre && book.genre !== genreLabels.unknown && (
+        <RelatedBooks book={book} />
+      )}
     </main>
+  );
+}
+
+function RelatedBooks({ book }) {
+  const { data: listings } = usePublicData(getCatalogListings);
+  const relatedBooks = (listings ?? [])
+    .filter((listing) => listing.genre === book.genre && String(listing.id) !== String(book.id))
+    .slice(0, 3);
+
+  if (relatedBooks.length === 0) return null;
+
+  return (
+    <section className="recent-section" aria-labelledby="related-books-heading">
+      <h2 id="related-books-heading">Книги того же жанра</h2>
+      <div className="book-list">
+        {relatedBooks.map((listing) => <BookCard key={listing.id} book={listing} />)}
+      </div>
+    </section>
   );
 }
 

@@ -1,10 +1,12 @@
-
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { isMockMode, mockLogin } from "../auth";
+import { loginWithDjango } from "../api";
 
 export default function Login() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnTo = state?.returnTo === "/give" ? "/give" : "/account";
 
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
@@ -19,13 +21,11 @@ export default function Login() {
 
     try {
       if (isMockMode()) {
-        mockLogin(login, password);
-        navigate("/account", { replace: true });
+        await mockLogin(login, password);
       } else {
-        throw new Error(
-          "Вход через Django пока не подключён."
-        );
+        await loginWithDjango(login, password);
       }
+      navigate(returnTo, { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -94,8 +94,8 @@ export default function Login() {
 
       {isMockMode() && (
         <p className="auth-demo-note">
-          Демонстрационный режим: можно использовать любой
-          непустой логин и пароль.
+          Для зарегистрированного логина используйте пароль от регистрации.
+          Для других логинов подойдёт любой непустой пароль
         </p>
       )}
     </main>
