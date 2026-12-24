@@ -39,9 +39,15 @@ function Book() {
     setCopied(false);
   }
 
-  function handleCopy() {
-    navigator.clipboard.writeText(book.contact_value);
-    setCopied(true);
+  async function handleCopy() {
+    setCopied(false);
+
+    try {
+      await navigator.clipboard.writeText(book.contact_value);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   }
 
   return (

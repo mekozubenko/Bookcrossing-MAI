@@ -640,9 +640,13 @@ select {
   display: grid;
   place-items: center;
 
-  min-height: 320px;
+  align-self: start;
+  width: 240px;
+  
+  height: 320px;
+  min-height: 0;
+  
   overflow: hidden;
-
   background: #999;
   border-radius: 8px;
 }
@@ -663,6 +667,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow-wrap: anywhere;
 }
 
 .book-detail-info h1,
@@ -911,6 +916,12 @@ select {
   color: #d2d2d2;
 }
 
+.book-card-content,
+.account-card-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .account-location {
   font-size: 13px;
 }
@@ -1140,4 +1151,18 @@ select {
     font-size: 12px;
   }
 
+  .book-detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .book-detail-cover {
+    width: 180px;
+    height: 240px;
+    justify-self: center;
+  }
+
+  .book-detail-info h1 {
+    font-size: 26px;
+  }
 }
