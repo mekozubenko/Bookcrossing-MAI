@@ -72,7 +72,7 @@ export async function mockLogin(login, password) {
   const username = login.trim();
   const account = getMockAccounts().find((item) => item.login === username);
 
-  if (account && account.passwordHash !== (await hashMockPassword(password))) {
+  if (!account || account.passwordHash !== (await hashMockPassword(password))) {
     throw new Error("Неверный пароль.");
   }
 

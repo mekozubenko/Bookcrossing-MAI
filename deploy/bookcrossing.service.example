@@ -1,0 +1,23 @@
+[Unit]
+Description=Bookcrossing MAI API
+After=network.target
+
+[Service]
+User=bookcrossing
+Group=bookcrossing
+WorkingDirectory=/srv/bookcrossing/backend
+EnvironmentFile=/etc/bookcrossing/backend.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/bookcrossing/backend/.venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8000 --timeout 40 bookcrossing_mai.wsgi:application
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

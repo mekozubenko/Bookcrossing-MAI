@@ -2,12 +2,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getMyListings, deleteMyListing, logoutWithDjango } from "../api";
-import { getMockUser, isMockMode, mockLogout } from "../auth";
+import { useSession, getMockUser, isMockMode, mockLogout } from "../auth";
 
 export default function Account() {
   const navigate = useNavigate();
   
-  const user = getMockUser();
+  const user = useSession().user ?? getMockUser();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -186,9 +186,9 @@ export default function Account() {
               </div>
 
               <div className="account-actions">
-                <Link to={`/books/${listing.id}`}>
-                  Просмотр
-                </Link>
+                {!listing.status || listing.status === "active"
+                  ? <Link to={`/books/${listing.id}`}>Просмотр</Link>
+                  : <span>Вне каталога</span>}
 
                 <Link to={`/account/listings/${listing.id}/edit`}>
                   Редактировать

@@ -1,0 +1,24 @@
+asgiref==3.14.0
+attrs==26.1.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+Django==6.1.4
+django-otp==1.8.1
+djangorestframework==3.18.3
+drf-spectacular==0.30.0
+gunicorn==27.0.1 ; sys_platform != "win32"
+idna==3.22
+inflection==0.6.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+psycopg==3.3.11
+psycopg-binary==3.3.11
+PyYAML==6.0.5
+redis==8.2.1
+referencing==0.37.0
+requests==2.34.2
+rpds-py==2026.12.2
+sqlparse==0.6.1
+typing_extensions==4.16.0
+uritemplate==4.2.0
+urllib3==2.8.1

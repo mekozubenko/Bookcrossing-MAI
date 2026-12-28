@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { createDjangoListing, createMockListing } from "../api";
-import { isMockMode } from "../auth";
+import { isMockMode, useSession } from "../auth";
 
 function GiveBook() {
+  const { user } = useSession();
   const [formData, setFormData] = useState({
     title: "",
     author: "",
@@ -109,9 +110,9 @@ function GiveBook() {
       newErrors.location = "Выберите место передачи";
     }
 
-    if (!formData.contactValue.trim()) {
+    if (mockMode && !formData.contactValue.trim()) {
       newErrors.contactValue = isPhoneContact ? "Укажите номер телефона" : "Укажите Telegram";
-    } else if (!isPhoneContact) {
+    } else if (mockMode && !isPhoneContact) {
       const telegramRegex = /^@?[A-Za-z0-9_]{5,32}$/;
 
       if (!telegramRegex.test(formData.contactValue.trim())) {
@@ -235,7 +236,7 @@ function GiveBook() {
         </div>
         ) : (
           <div>
-            <label htmlFor="coverUrl">Ссылка на обложку (необязательно)</label>
+            <label htmlFor="coverUrl">HTTPS-ссылка на обложку с разрешённого сервера (необязательно)</label>
             <input
               id="coverUrl"
               type="url"
@@ -332,6 +333,7 @@ function GiveBook() {
         </div>
 
         <div>
+          {!mockMode ? <p>Контакт для связи после входа — {user?.contact_value}</p> : <>
           <label htmlFor="contactType">Способ связи</label>
           <select
             id="contactType"
@@ -342,9 +344,6 @@ function GiveBook() {
             <option value="telegram">Telegram</option>
             <option value="phone_number">Номер телефона</option>
           </select>
-        </div>
-
-        <div>
           <label htmlFor="contactValue">{isPhoneContact ? "Номер телефона" : "Telegram-тэг"}</label>
 
           <input
@@ -357,6 +356,7 @@ function GiveBook() {
           />
 
           {errors.contactValue && <p>{errors.contactValue}</p>}
+          </>}
         </div>
 
         <div>
@@ -368,7 +368,7 @@ function GiveBook() {
               onChange={handleChange}
             />
 
-            Я согласен на обработку персональных данных
+            Я согласен на обработку данных и показ контакта вошедшим пользователям
           </label>
 
           {errors.consent && <p>{errors.consent}</p>}

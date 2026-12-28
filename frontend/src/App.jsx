@@ -7,7 +7,7 @@ import Home from "./pages/Home";
 import Catalog from "./pages/Catalog";
 import Book from "./pages/Book";
 import GiveBook from "./pages/GiveBook";
-import EditBook, { EditAccountBook } from "./pages/EditBook";
+import { EditAccountBook } from "./pages/EditBook";
 import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
 import Register from "./pages/Register";
@@ -28,7 +28,6 @@ function App() {
           path="/give"
           element={<ProtectedRoute><GiveBook /></ProtectedRoute>}
         />
-        <Route path="/edit/:token" element={<EditBook />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={<NotFound />} />
         <Route path="/register" element={<Register />} />

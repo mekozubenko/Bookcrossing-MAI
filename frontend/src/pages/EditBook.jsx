@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
-  updateManagedListing,
-  deleteManagedListing,
   genreLabels,
   getMyListings,
   updateDjangoListing,
@@ -64,34 +62,7 @@ export function EditAccountBook() {
   );
 }
 
-function EditBook() {
-  const { token } = useParams();
-
-  if (token !== "test-secret-token") {
-    return (
-      <main>
-        <h1>Заявка не найдена</h1>
-        <Link to="/">Вернуться на главную</Link>
-      </main>
-    );
-  }
-
-  return (
-    <EditBookForm
-      token={token}
-      initialFormData={{
-        title: "Мастер и Маргарита",
-        author: "Михаил Булгаков",
-        genre: "Классика",
-        summary: "Тестовое описание книги для редактирования.",
-        location: "Корпус 3",
-        contactValue: "@book_owner",
-      }}
-    />
-  );
-}
-
-function EditBookForm({ initialFormData, listingId, token, contactType }) {
+function EditBookForm({ initialFormData, listingId, contactType }) {
   const navigate = useNavigate();
   const [formData, setFormData] = useState(initialFormData);
   const [message, setMessage] = useState("");
@@ -124,53 +95,19 @@ function EditBookForm({ initialFormData, listingId, token, contactType }) {
     setSaving(true);
 
     try {
-      if (listingId) {
-        if (realListing) {
-          const photoUrl = formData.coverUrl === initialFormData.coverUrl
-            ? undefined
-            : formData.coverUrl.trim() || null;
-          await updateDjangoListing(listingId, formData, photoUrl);
-        } else {
-          updateMockListing(listingId, formData);
-        }
-        navigate("/account", { replace: true });
-        return;
+      if (realListing) {
+        const photoUrl = formData.coverUrl === initialFormData.coverUrl
+          ? undefined
+          : formData.coverUrl.trim() || null;
+        await updateDjangoListing(listingId, formData, photoUrl);
+      } else {
+        updateMockListing(listingId, formData);
       }
-      await updateManagedListing(token, formData);
-      setMessage("Изменения сохранены");
+      navigate("/account", { replace: true });
     } catch (error) {
       setMessage(error.message);
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function handleGiven() {
-    try {
-      await updateManagedListing(token, {
-        status: "given",
-      });
-
-      setMessage("Книга отмечена как отданная");
-    } catch (error) {
-      setMessage(error.message);
-    }
-  }
-
-  async function handleDelete() {
-    const confirmed = window.confirm(
-      "Вы уверены, что хотите удалить заявку?"
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      await deleteManagedListing(token);
-      setMessage("Заявка удалена");
-    } catch (error) {
-      setMessage(error.message);
     }
   }
 
@@ -249,6 +186,7 @@ function EditBookForm({ initialFormData, listingId, token, contactType }) {
 
           <input
             id="contactValue"
+            readOnly={realListing}
             name="contactValue"
             value={formData.contactValue}
             onChange={handleChange}
@@ -284,21 +222,9 @@ function EditBookForm({ initialFormData, listingId, token, contactType }) {
           )}
         </div>
 
-        {token && (
-          <>
-            <button type="button" onClick={handleGiven}>
-              Книгу отдали
-            </button>
-            <button type="button" onClick={handleDelete}>
-              Удалить заявку
-            </button>
-          </>
-        )}
       </form>
 
       {message && <p>{message}</p>}
     </main>
   );
 }
-
-export default EditBook;

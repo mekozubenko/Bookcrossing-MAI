@@ -1,3 +1,4 @@
+import { getBotLink, setBotLink } from "../botLink";
 
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -10,11 +11,11 @@ export default function Verification() {
   const [error, setError] = useState("");
 
   const verificationId = state?.verificationId;
-  const botUrl = state?.botUrl;
+  const botUrl = getBotLink();
   const contactType = state?.contactType;
 
   useEffect(() => {
-    if (contactType !== "telegram" || !verificationId) {
+    if (contactType !== "telegram" || !verificationId || !botUrl) {
       return;
     }
 
@@ -28,6 +29,11 @@ export default function Verification() {
           { credentials: "include", signal: controller.signal }
         );
 
+        if ([404, 410].includes(response.status)) {
+          setBotLink(null);
+          setStatus("expired");
+          return;
+        }
         if (!response.ok) {
           throw new Error("Не удалось проверить статус.");
         }
@@ -39,7 +45,7 @@ export default function Verification() {
         setStatus(data.status);
         setError("");
 
-        if (data.status === "verified") return;
+        if (data.status === "verified") { setBotLink(null); return; }
       } catch (err) {
         if (controller.signal.aborted) return;
         setError(err.message);
@@ -54,7 +60,7 @@ export default function Verification() {
       controller.abort();
       clearTimeout(timeoutId);
     };
-  }, [verificationId, contactType]);
+  }, [verificationId, contactType, botUrl]);
 
   if (!state || (contactType === "telegram" && !verificationId)) {
     return (
@@ -67,14 +73,16 @@ export default function Verification() {
   }
 
   if (contactType === "phone_number") {
-    return <PhoneVerificationForm userId={state.userId} verificationId={verificationId} />;
+    return <PhoneVerificationForm verificationId={verificationId} />;
   }
 
   return (
     <main className="auth-page">
       <h1>Подтверждение Telegram</h1>
 
-      {status === "verified" ? (
+      {status === "expired" || (status === "pending" && !botUrl) ? (
+        <p>Ссылка недоступна. <Link to="/register">Повторите регистрацию</Link> с теми же данными.</p>
+      ) : status === "verified" ? (
         <>
           <p className="auth-success">Telegram подтверждён!</p>
           <Link className="form-button" to="/login">Войти в аккаунт</Link>
@@ -82,7 +90,7 @@ export default function Verification() {
       ) : (
         <>
           <p className="auth-description">
-            Откройте Telegram-бота и нажмите Start.
+            Откройте бота из указанной учётной записи Telegram и нажмите Start. Не пересылайте ссылку.
             После подтверждения страница обновит статус.
           </p>
 
@@ -98,7 +106,7 @@ export default function Verification() {
           )}
 
           <p className="auth-description">
-            Статус: ожидание подтверждения…
+            Ожидаем подтверждение до 15 минут. Вернитесь на эту вкладку после нажатия Start.
           </p>
         </>
       )}
@@ -108,7 +116,7 @@ export default function Verification() {
   );
 }
 
-function PhoneVerificationForm({ userId, verificationId }) {
+function PhoneVerificationForm({ verificationId }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -122,7 +130,7 @@ function PhoneVerificationForm({ userId, verificationId }) {
     setSubmitting(true);
 
     try {
-      await verifyPhoneCode({ userId, verificationId, code: code.trim() });
+      await verifyPhoneCode({ verificationId, code: code.trim() });
       setVerified(true);
     } catch (err) {
       setError(err.message);
@@ -140,7 +148,7 @@ function PhoneVerificationForm({ userId, verificationId }) {
           <p className="auth-success" role="status">Номер подтверждён.</p>
           <Link className="form-button" to="/login">Войти в аккаунт</Link>
         </>
-      ) : userId == null || !verificationId ? (
+      ) : !verificationId ? (
         <>
           <p className="form-error" role="alert">
             Сервер не вернул данные для проверки номера.
@@ -150,14 +158,16 @@ function PhoneVerificationForm({ userId, verificationId }) {
       ) : (
         <form className="listing-form" onSubmit={handleSubmit}>
           <div>
-            <label htmlFor="sms-code">Код из SMS</label>
+            <label htmlFor="sms-code">Код из SMS · 5 цифр</label>
+            <p>Код действует 5 минут. Доступно три попытки.</p>
             <input
               id="sms-code"
               name="code"
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              pattern="[0-9]+"
+              pattern="[0-9]{5}"
+              maxLength={5}
               value={code}
               onChange={(event) => {
                 setCode(event.target.value);
@@ -171,6 +181,7 @@ function PhoneVerificationForm({ userId, verificationId }) {
           <button type="submit" className="form-button" disabled={submitting}>
             {submitting ? "Проверяем код…" : "Подтвердить номер"}
           </button>
+          <p>Код не пришёл? Через минуту <Link to="/register">повторите регистрацию</Link> с теми же данными.</p>
         </form>
       )}
     </main>
