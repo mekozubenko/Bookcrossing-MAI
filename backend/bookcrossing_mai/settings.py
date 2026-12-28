@@ -27,7 +27,7 @@ DATABASES = {"default": {
     "PORT": os.getenv("DB_PORT", "5432"),
     "OPTIONS": {"sslmode": os.getenv("DB_SSLMODE", "verify-full"), "connect_timeout": 5},
 }}
-if DATABASES["default"]["OPTIONS"]["sslmode"] != "verify-full" and required("DB_HOST") not in {"127.0.0.1", "localhost", "::1"}:
+if DATABASES["default"]["OPTIONS"]["sslmode"] != "verify-full" and required("DB_HOST") not in {"127.0.0.1", "localhost", "::1", "/var/run/postgresql"}:
     raise ImproperlyConfigured("Use verify-full for remote PostgreSQL.")
 CACHES = {"default": {
     "BACKEND": "django.core.cache.backends.redis.RedisCache",
@@ -36,11 +36,12 @@ CACHES = {"default": {
     "KEY_PREFIX": "bookcrossing",
 }}
 _redis = urlsplit(required("REDIS_URL"))
-if not _redis.hostname or (_redis.scheme != "rediss" and not (
-        _redis.scheme == "redis" and _redis.hostname in {"localhost", "127.0.0.1", "::1"})):
+_local_socket = CACHES["default"]["LOCATION"] == "unix:///run/cache/redis.sock?db=0"
+_local_tcp = _redis.scheme == "redis" and _redis.hostname in {"localhost", "127.0.0.1", "::1"}
+if not (_local_socket or _local_tcp or (_redis.scheme == "rediss" and _redis.hostname)):
     raise ImproperlyConfigured("Use a private Redis instance and TLS for remote connections.")
 
-# Nginx overwrites BOTH headers, Gunicorn listens only on loopback.
+# Nginx overwrites BOTH headers, Gunicorn is reachable only from the trusted proxy.
 REST_FRAMEWORK = {**REST_FRAMEWORK, "NUM_PROXIES": 1}
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True

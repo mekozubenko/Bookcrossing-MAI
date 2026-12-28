@@ -107,3 +107,6 @@ staticfiles/
 
 backend/venv/
 backend/.venv/
+
+# Local TLS material for Docker Compose
+/.tls/

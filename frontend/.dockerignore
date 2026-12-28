@@ -1,0 +1,9 @@
+*
+!package*.json
+!index.html
+!public/
+!src/
+!eslint.config.*
+!vite.config.*
+!default.conf.template
+**/.env*
