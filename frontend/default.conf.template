@@ -1,0 +1,47 @@
+limit_req_zone $binary_remote_addr zone=book_api:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=book_auth:10m rate=12r/m;
+limit_req_status 429;
+
+server {
+    listen 443 ssl;
+    server_name ${SITE_HOST};
+    if ($host != ${SITE_HOST}) { return 444; }
+    ssl_certificate /tls/fullchain.pem;
+    ssl_certificate_key /tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    root /usr/share/nginx/html;
+    client_max_body_size 64k;
+    client_body_timeout 12s;
+    add_header Strict-Transport-Security "max-age=86400" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # If using COVER_HOSTS, also add the exact HTTPS origins to img-src.
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'" always;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api http://backend:8000;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header Forwarded "";
+    proxy_hide_header Strict-Transport-Security;
+    proxy_hide_header Referrer-Policy;
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header X-Frame-Options;
+    proxy_read_timeout 35s;
+    location ~ ^/users/(api-auth/login|api/register|api/users/verify-phone)/$ {
+        access_log off;
+        limit_req zone=book_auth burst=6 nodelay;
+        proxy_pass $api;
+    }
+    location ~ ^/(users|listings)/ {
+        access_log off;
+        limit_req zone=book_api burst=30 nodelay;
+        proxy_pass $api;
+    }
+    location ~ ^/(admin|api|static|media)/ { return 404; }
+    location ~ /\. { return 404; }
+    location / { try_files $uri $uri/ /index.html; }
+}

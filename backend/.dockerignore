@@ -1,0 +1,14 @@
+*
+!requirements.txt
+!manage.py
+!bookcrossing_mai/
+!listings/
+!users/
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.sqlite*
+**/local_settings.py
+**/*.pem
+**/*.key
+!start.sh
