@@ -1,14 +1,12 @@
+import { useSession } from "../auth";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import BookCard from "../components/BookCard";
-import { genreLabels, getCatalogListings, getPublicListing } from "../api";
+import { getContact, genreLabels, getCatalogListings, getPublicListing } from "../api";
 import { usePublicData } from "../usePublicData";
 
 function Book() {
   const { id } = useParams();
-
-  const [showContact, setShowContact] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const { data: book, error, loading } = usePublicData(getPublicListing, id);
 
@@ -32,16 +30,6 @@ function Book() {
         <Link to="/catalog">Вернуться в каталог</Link>
       </main>
     );
-  }
-
-  function handleToggleContact() {
-    setShowContact((prev) => !prev);
-    setCopied(false);
-  }
-
-  function handleCopy() {
-    navigator.clipboard.writeText(book.contact_value);
-    setCopied(true);
   }
 
   return (
@@ -76,30 +64,7 @@ function Book() {
           <div className="book-detail-bottom">
             <p>Место передачи: {book.location}</p>
 
-            <button
-              type="button"
-              className="book-contact-button"
-              onClick={handleToggleContact}
-            >
-              {showContact ? "Скрыть контакт" : "Показать контакт"}
-            </button>
-
-            {showContact && (
-              <div>
-                <p>
-                  <strong>{book.contact_type === "phone_number" ? "Телефон:" : "Telegram:"}</strong>
-                  {" "}{book.contact_value}
-                </p>
-
-                <button
-                  type="button"
-                  className="book-copy-button"
-                  onClick={handleCopy}
-                >
-                  {copied ? "Скопировано!" : "Скопировать"}
-                </button>
-              </div>
-            )}
+            <Contact key={book.id} book={book} />
           </div>
         </div>
       </div>
@@ -130,3 +95,45 @@ function RelatedBooks({ book }) {
 }
 
 export default Book;
+
+function Contact({ book }) {
+  const { status } = useSession();
+  const [contact, setContact] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  if (status !== "authenticated") {
+    return <Link to="/login" state={{ returnTo: `/books/${book.id}` }}>Войдите, чтобы увидеть контакт</Link>;
+  }
+
+  async function toggle() {
+    setError("");
+    setCopied(false);
+    if (contact) { setContact(null); return; }
+    setLoading(true);
+    try { setContact(await getContact(book)); }
+    catch (err) { setError(err.message); }
+    finally { setLoading(false); }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(contact.contact_value);
+      setCopied(true);
+    } catch { setError("Скопируйте контакт вручную."); }
+  }
+
+  return <>
+    <button type="button" className="book-contact-button" disabled={loading} onClick={toggle}>
+      {loading ? "Загрузка…" : contact ? "Скрыть контакт" : "Показать контакт"}
+    </button>
+    {error && <p role="alert">{error}</p>}
+    {contact && <div>
+      <p><strong>{contact.contact_type === "phone_number" ? "Телефон" : "Telegram"}</strong> {contact.contact_value}</p>
+      <button type="button" className="book-copy-button" onClick={copy}>
+        {copied ? "Скопировано!" : "Скопировать"}
+      </button>
+    </div>}
+  </>;
+}

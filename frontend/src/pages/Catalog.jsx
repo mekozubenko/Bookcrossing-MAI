@@ -3,7 +3,6 @@ import { useState } from "react";
 import BookCard from "../components/BookCard";
 import { getCatalogListings as loadCatalog } from "../api";
 import { usePublicData } from "../usePublicData";
-import listings from "../mocks/listings";
 
 function Catalog() {
   const [search, setSearch] = useState("");

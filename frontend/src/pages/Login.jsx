@@ -6,7 +6,7 @@ import { loginWithDjango } from "../api";
 export default function Login() {
   const navigate = useNavigate();
   const { state } = useLocation();
-  const returnTo = state?.returnTo === "/give" ? "/give" : "/account";
+  const returnTo = /^\/books\/\d+$/.test(state?.returnTo) ? state.returnTo : state?.returnTo === "/give" ? "/give" : "/account";
 
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
@@ -95,7 +95,6 @@ export default function Login() {
       {isMockMode() && (
         <p className="auth-demo-note">
           Для зарегистрированного логина используйте пароль от регистрации.
-          Для других логинов подойдёт любой непустой пароль
         </p>
       )}
     </main>

@@ -1,77 +1,64 @@
+"""Notificore API. Never forward provider payloads or authentication headers to the client."""
+import re
 import requests
 from django.conf import settings
 
-def get_jwt_token():
-    url = "http://one-api.notificore.ru/api/auth/login"
-
-    response = requests.post(
-        url, json={"api_key": settings.NOTIFICORE_API_KEY}, timeout=10
-    )
-
-    response.raise_for_status()
-
-    return response.json()["bearer"]
+BASE = "https://one-api.notificore.ru/api"
+OTP = "/2fa/authentications/otp"
 
 
-def send_otp_sms(phone_number):
+class ProviderError(Exception):
+    pass
 
-    jwt_token = get_jwt_token()
 
-    url = "https://one-api.notificore.ru/api/2fa/authentications/otp"
+def _post(path, payload, bearer=None):
+    headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
+    try:
+        result = requests.post(BASE + path, json=payload, headers=headers,
+                               timeout=(3, 8), allow_redirects=False)
+        if path.endswith("/verify") and result.status_code in (400, 422):
+            return {"data": {"status": "rejected"}}
+        if result.status_code not in (200, 201):
+            raise ProviderError()
+        data = result.json()
+        if not isinstance(data, dict):
+            raise ProviderError()
+        if path.endswith("/verify") and data.get("errors"):
+            return {"data": {"status": "rejected"}}
+        return data
+    except (requests.RequestException, ValueError):
+        raise ProviderError() from None
 
-    payload = {
-        "channel": "sms",
-        "recipient": phone_number.lstrip('+'),
-        "sender": settings.NOTIFICORE_SENDER,
-        "template_id": settings.NOTIFICORE_TEMPLATE_ID,
-        "code_digits": 5,
-        "code_max_tries": 3,
-        "code_lifetime": 300
-    }
 
-    print(payload)
+def authorize(key):
+    token = _post("/auth/login", {"api_key": key}).get("bearer")
+    if not isinstance(token, str) or not token:
+        raise ProviderError()
+    return token
 
-    headers = {
-        "Authorization": f"Bearer {jwt_token}",
-        "Content-Type": "application/json"
-    }
 
-    print(headers)
+def _otp(path, payload):
+    token = authorize(settings.NOTIFICORE_API_KEY)
+    data = _post(OTP + path, payload, token).get("data")
+    if not isinstance(data, dict):
+        raise ProviderError()
+    return data
 
-    response = requests.post(
-        url,
-        json=payload,
-        headers=headers,
-        timeout=(5, 30)
-    )
 
-    print("Status code:", response.status_code)
-    print("Response body:", response.text)
+def send_otp_sms(phone):
+    number = phone.lstrip("+")
+    result = _otp("", {
+        "channel": "SMS", "recipient": int(number),
+        "sender": settings.NOTIFICORE_SENDER, "template_id": str(settings.NOTIFICORE_TEMPLATE_ID),
+        "code_digits": 5, "code_max_tries": 3, "code_lifetime": 300,
+    })
+    identifier = str(result.get("id") or "")
+    if (not re.fullmatch(r"[a-zA-Z0-9_-]{1,36}", identifier)
+            or str(result.get("recipient", number)).lstrip("+") != number):
+        raise ProviderError()
+    return identifier
 
-    response.raise_for_status()
-    data = response.json()
 
-    print(data)
-
-    return data["data"]["id"]
-
-def verify_otp_sms(id, access_code):
-
-    jwt_token = get_jwt_token()
-
-    url = f"https://one-api.notificore.ru/api/2fa/authentications/otp/{id}/verify"
-
-    headers = {
-        "Authorization": f"Bearer {jwt_token}",
-        "Content-Type": "application/json"
-    }
-
-    response = requests.post(url, json={"access_code": access_code}, headers=headers, timeout=(5, 30))
-
-    print("Status:", response.status_code)
-    print("Response:", response.text)
-
-    response.raise_for_status()
-    data = response.json()
-
-    return data["data"]["status"]
+def verify_otp_sms(identifier, code):
+    result = _otp(f"/{identifier}/verify", {"access_code": int(code)})
+    return result.get("status") == "verified" and str(result.get("id")) == identifier

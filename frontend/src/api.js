@@ -1,4 +1,4 @@
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+export const API_URL = "";
 import { isMockMode, getMockUser } from "./auth";
 const USE_MOCKS = isMockMode();
 const MOCK_LISTINGS_KEY = "bookcrossing_mock_listings";
@@ -181,40 +181,20 @@ export async function getPublicListing({ id, signal }) {
   return listing === null ? null : normalizePublicListing(listing);
 }
 
-export async function getManagedListing(token) {
-  const response = await fetch(`${API_URL}/api/manage/${token}`);
-
-  if (!response.ok) {
-    throw new Error("Не удалось загрузить заявку");
-  }
-
+export async function getSession({ signal } = {}) {
+  const response = await fetch("/users/api/session/", { signal, cache: "no-store" });
+  if (!response.ok) throw new Error("Сервер не ответил на запрос сессии.");
   return response.json();
 }
 
-export async function updateManagedListing(token, data) {
-  const response = await fetch(`${API_URL}/api/manage/${token}`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
+export async function getContact(book) {
+  if (USE_MOCKS) return book;
+  const response = await fetch(`/listings/api/${encodeURIComponent(book.id)}/contact/`, {
+    cache: "no-store",
   });
-
-  if (!response.ok) {
-    throw new Error("Не удалось сохранить изменения");
-  }
-
+  if (response.status === 429) throw new Error("Слишком много запросов контактов. Повторите позже.");
+  if (!response.ok) throw new Error("Контакт недоступен. Проверьте, что вы вошли в аккаунт.");
   return response.json();
-}
-
-export async function deleteManagedListing(token) {
-  const response = await fetch(`${API_URL}/api/manage/${token}`, {
-    method: "DELETE",
-  });
-
-  if (!response.ok) {
-    throw new Error("Не удалось удалить заявку");
-  }
 }
 
 export async function getMyListings({ signal } = {}) {
@@ -272,7 +252,6 @@ export async function updateDjangoListing(id, form, photoUrl) {
       genre: form.genre,
       summary: form.summary.trim(),
       location: form.location,
-      contact_value: form.contactValue.trim(),
       photo_url: photoUrl,
     }),
   });
@@ -329,36 +308,21 @@ export async function deleteMyListing(id) {
   }
 }
 
-function readCsrfToken(required = true) {
-  const csrfToken = document.cookie
-    .split("; ")
-    .find((cookie) => cookie.startsWith("csrftoken="))
-    ?.slice("csrftoken=".length);
-
-  if (!csrfToken) {
-    if (!required) return null;
-
-    throw new Error("Не найден CSRF-токен. Обновите страницу и повторите попытку.");
+export function readCsrfToken() {
+  const cookies = document.cookie.split("; ");
+  for (const name of ["__Host-csrftoken=", "csrftoken="]) {
+    const cookie = cookies.find((entry) => entry.startsWith(name));
+    if (cookie) return decodeURIComponent(cookie.slice(name.length));
   }
-
-  return decodeURIComponent(csrfToken);
+  throw new Error("Не найден CSRF-токен. Обновите страницу.");
 }
 
 export async function logoutWithDjango() {
-  const csrfToken = readCsrfToken();
-  const next = encodeURIComponent("/users/api-auth/login/");
-  const response = await fetch(
-    `${API_URL}/users/api-auth/logout/?next=${next}`,
-    {
-      method: "POST",
-      credentials: "include",
-    headers: { "X-CSRFToken": csrfToken },
-    },
-  );
-
-  if (!response.ok) {
-    throw new Error(`Не удалось выйти из аккаунта (${response.status}).`);
-  }
+  const response = await fetch("/users/api-auth/logout/", {
+    method: "POST",
+    headers: { "X-CSRFToken": readCsrfToken() },
+  });
+  if (response.status !== 204) throw new Error("Не удалось выйти из аккаунта.");
 }
 
 async function readListingError(response) {
@@ -412,8 +376,7 @@ export async function createDjangoListing(form, photoUrl) {
       genre: genreCodes[form.genre],
       summary: form.summary.trim(),
       location: form.location,
-      contact_type: form.contactType === "phone_number" ? "phone_number" : "telegram",
-      contact_value: form.contactValue.trim(),
+      consent: form.consent,
       photo_url: photoUrl.trim() || null,
     }),
   });
@@ -432,25 +395,21 @@ export async function createDjangoListing(form, photoUrl) {
   return listing.id;
 }
 
-export async function verifyPhoneCode({ userId, verificationId, code }) {
-  const csrfToken = readCsrfToken(false);
+export async function verifyPhoneCode({ verificationId, code }) {
+  const csrfToken = readCsrfToken();
   const response = await fetch(`${API_URL}/users/api/users/verify-phone/`, {
     method: "POST",
     credentials: "include",
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
+      "X-CSRFToken": csrfToken,
     },
-    body: JSON.stringify({ user: userId, verification_id: verificationId, code }),
+    body: JSON.stringify({ verification_id: verificationId, code }),
   });
 
   const data = await response.json().catch(() => null);
-  const status = typeof data?.status === "string" ? data.status.toLowerCase() : "";
-  const failed = data?.error || data?.success === false || data?.verified === false
-    || ["error", "failed", "invalid", "expired", "pending"].includes(status);
-
-  if (!response.ok || failed || !data || typeof data !== "object") {
+  if (!response.ok || data?.verified !== true) {
     const message = data?.error || data?.detail || data?.message;
     throw new Error(
       typeof message === "string"
@@ -461,41 +420,15 @@ export async function verifyPhoneCode({ userId, verificationId, code }) {
 }
 
 export async function loginWithDjango(login, password) {
-  const next = "/listings/api/get_my_listings/";
-  const url = `${API_URL}/users/api-auth/login/?next=${encodeURIComponent(next)}`;
-
-  const loginPage = await fetch(url, { credentials: "include" });
-
-  if (!loginPage.ok) {
-    throw new Error(`Не удалось открыть вход Django (${loginPage.status}).`);
-  }
-
-  const csrfToken = document.cookie
-    .split("; ")
-    .find((cookie) => cookie.startsWith("csrftoken="))
-    ?.slice("csrftoken=".length);
-
-  if (!csrfToken) {
-    throw new Error("Django не выдал CSRF-токен.");
-  }
-
-  const response = await fetch(url, {
+  await getSession();
+  const response = await fetch("/users/api-auth/login/", {
     method: "POST",
-    credentials: "include",
-    headers: { "X-CSRFToken": decodeURIComponent(csrfToken) },
-    body: new URLSearchParams({
-      username: login.trim(),
-      password,
-    }),
+    headers: { "X-CSRFToken": readCsrfToken(), "Content-Type": "application/json" },
+    body: JSON.stringify({ username: login.trim(), password }),
   });
-
-  if (!response.ok) {
-    throw new Error(`Django отклонил запрос на вход (${response.status}).`);
+  if (response.status === 429) throw new Error("Слишком много попыток. Попробуйте позже.");
+  if (!response.ok || (await response.json()).authenticated !== true) {
+    throw new Error("Проверьте логин, пароль и подтверждение контакта.");
   }
-
-  if (!response.redirected) {
-    throw new Error("Проверьте логин и пароль.");
-  }
-
   window.dispatchEvent(new Event("auth-change"));
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getMyListings } from "../api";
+import { getSession } from "../api";
 import { isMockMode, SessionContext, useMockAuth } from "../auth";
 
 const loading = { status: "loading", error: "" };
@@ -20,8 +20,10 @@ export default function SessionProvider({ children }) {
       const { signal } = controller;
 
       try {
-        await getMyListings({ signal });
-        if (!signal.aborted) setSession({ status: "authenticated", error: "" });
+        const user = await getSession({ signal });
+        if (!signal.aborted) setSession({
+          status: user.authenticated ? "authenticated" : "guest", error: "", user
+        });
       } catch (err) {
         if (signal.aborted) return;
 
@@ -37,11 +39,13 @@ export default function SessionProvider({ children }) {
     }
 
     window.addEventListener("auth-change", handleSessionChange);
+    window.addEventListener("focus", refreshSession);
     refreshSession();
 
     return () => {
       controller?.abort();
       window.removeEventListener("auth-change", handleSessionChange);
+      window.removeEventListener("focus", refreshSession);
     };
   }, [mockMode]);
 
@@ -49,5 +53,5 @@ export default function SessionProvider({ children }) {
     ? { status: mockAuthenticated ? "authenticated" : "guest", error: "" }
     : session;
 
-  return <SessionContext.Provider value={current}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider key={current.user?.login ?? "anonymous"} value={current}>{children}</SessionContext.Provider>;
 }

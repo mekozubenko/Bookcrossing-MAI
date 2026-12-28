@@ -1,8 +1,9 @@
+import { setBotLink } from "../botLink";
 import { isMockMode, mockRegister } from "../auth";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { API_URL } from "../api";
+import { API_URL, getSession, readCsrfToken } from "../api";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -15,6 +16,41 @@ export default function Register() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const [channels, setChannels] = useState(null);
+
+  useEffect(() => {
+    if (isMockMode()) return;
+    const controller = new AbortController();
+    fetch("/users/api/channels/", { signal: controller.signal, cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setChannels(data);
+        if (!data.telegram && data.phone_number) {
+          setForm((prev) => ({ ...prev, contact_type: "phone_number" }));
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setChannels({ failed: true });
+      });
+    return () => controller.abort();
+  }, []);
+
+  if (!isMockMode() && !channels) {
+    return <main><p role="status">Проверяем способы регистрации…</p></main>;
+  }
+  if (channels && !channels.telegram && !channels.phone_number) {
+    return <main className="auth-page">
+      <h1>Регистрация</h1>
+      <p role="alert">{channels.failed ? "Сервер не отвечает. Обновите страницу позже."
+        : "Подтверждение контактов временно недоступно. Попробуйте позже."}</p>
+      <a href="/login">Войти в существующий аккаунт</a>
+    </main>;
+  }
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -32,8 +68,8 @@ export default function Register() {
     event.preventDefault();
     setError("");
 
-    if (form.password.length < 8) {
-      setError("Пароль должен содержать минимум 8 символов.");
+    if (form.password.length < 12) {
+      setError("Пароль должен содержать минимум 12 символов.");
       return;
     }
 
@@ -54,10 +90,12 @@ export default function Register() {
         navigate("/account", { replace: true });
         return;
       }
+      await getSession();
       const response = await fetch(`${API_URL}/users/api/register/`, {
         method: "POST",
         credentials: "include",
         headers: {
+          "X-CSRFToken": readCsrfToken(),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -68,7 +106,9 @@ export default function Register() {
         }),
       });
 
-      const data = await response.json();
+      if (response.status === 429) throw new Error("Слишком много попыток. Подождите перед повторной отправкой.");
+      const data = await response.json().catch(() => null);
+      if (!data) throw new Error("Не удалось завершить регистрацию. Обновите страницу и повторите попытку.");
 
       if (!response.ok) {
         const detail = Object.values(data)
@@ -78,12 +118,12 @@ export default function Register() {
         throw new Error(detail || "Ошибка регистрации.");
       }
 
+      setBotLink(data.bot_url);
       navigate("/verification", {
+        replace: true,
         state: {
           contactType: form.contact_type,
           verificationId: data.verification_id,
-          botUrl: data.bot_url,
-          userId: data.user?.id ?? data.user ?? data.user_id,
         },
       });
     } catch (err) {
@@ -101,6 +141,7 @@ export default function Register() {
         и управлять своими объявлениями.
       </p>
 
+      <p>Пароль от 12 символов. Для входа подтвердите контакт. <a href="/privacy">Как используются данные</a></p>
       <form className="listing-form" onSubmit={handleSubmit}>
         <div>
           <label htmlFor="login">Логин</label>
@@ -110,7 +151,8 @@ export default function Register() {
             value={form.login}
             onChange={handleChange}
             autoComplete="username"
-            maxLength={255}
+            minLength={3}
+            maxLength={150}
             required
           />
         </div>
@@ -124,7 +166,8 @@ export default function Register() {
             value={form.password}
             onChange={handleChange}
             autoComplete="new-password"
-            minLength={8}
+            maxLength={128}
+            minLength={12}
             required
           />
         </div>
@@ -140,6 +183,7 @@ export default function Register() {
             value={form.confirmPassword}
             onChange={handleChange}
             autoComplete="new-password"
+            maxLength={128}
             required
           />
         </div>
@@ -152,10 +196,8 @@ export default function Register() {
             value={form.contact_type}
             onChange={handleChange}
           >
-            <option value="telegram">Telegram</option>
-            <option value="phone_number">
-              Номер телефона
-            </option>
+            {(!channels || channels.telegram) && <option value="telegram">Telegram</option>}
+            {(!channels || channels.phone_number) && <option value="phone_number">Номер телефона</option>}
           </select>
         </div>
 
