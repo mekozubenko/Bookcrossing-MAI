@@ -104,3 +104,6 @@ temp/
 local_settings.py
 .dev-key
 staticfiles/
+
+backend/venv/
+backend/.venv/
